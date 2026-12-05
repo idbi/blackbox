@@ -92,6 +92,18 @@ Read the ids anywhere:
 app(\Blackbox\RequestTrace::class)->requestId;
 ```
 
+## Tracing (OpenTelemetry)
+
+Optional. Install `open-telemetry/api` and set `BLACKBOX_TRACING=true`. Blackbox creates the spans; your app registers the SDK and the exporter. Without an SDK every call is a no-op.
+
+| Span | Kind | Notes |
+|---|---|---|
+| `GET /orders/{order}` | server | continues an incoming `traceparent`; `blackbox.request_id` attribute; `X-Trace-Id` response header; `otel_trace_id` and `otel_span_id` in log context |
+| `SELECT mydb` | client | parameterised SQL only, only inside an existing trace |
+| `App\Jobs\Foo process` | consumer | joins the dispatching trace through the job payload; flushes after each job |
+
+Spans never carry route parameters, query strings, bodies or query bindings. Turn parts off with `tracing.database` and `tracing.queue`, and skip paths with `tracing.except`.
+
 ## Masking
 
 Sensitive keys (`payload.redact`, `headers.redact`) keep up to 3 characters at each end and hide the middle behind a fixed `****`, so the length isn't revealed. At least one character is always hidden.
@@ -210,6 +222,8 @@ Check Loki's `limits_config.max_line_size`: lines above it are rejected unless `
 | `log_context` | `true` | ids and `user_id` in every log line |
 | `sentry.enabled`, `sentry.tags` | `true`, `request_id`, `session_id` | |
 | `queue.propagate` | `true` | carry the ids into queued jobs |
+| `tracing.enabled` | `BLACKBOX_TRACING=false` | OpenTelemetry spans, see [Tracing](#tracing-opentelemetry) |
+| `tracing.except`, `tracing.database`, `tracing.queue` | health, horizon…, `true`, `true` | paths not traced, query spans, job spans |
 
 To store records somewhere else, implement `Blackbox\Sinks\Sink` and set `sink.driver`.
 
