@@ -7,6 +7,10 @@ use Blackbox\Queue\PropagatesTrace;
 use Blackbox\Recorder\RecordBuilder;
 use Blackbox\Sinks\Sink;
 use Blackbox\Support\UserResolver;
+use Blackbox\Tracing\DatabaseSpans;
+use Blackbox\Tracing\QueueSpans;
+use Blackbox\Tracing\RequestSpan;
+use Blackbox\Tracing\Tracing;
 use Illuminate\Support\ServiceProvider;
 
 final class BlackboxServiceProvider extends ServiceProvider
@@ -36,6 +40,12 @@ final class BlackboxServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(PropagatesTrace::class);
+
+        $this->app->singleton(Tracing::class);
+        $this->app->singleton(QueueSpans::class);
+        $this->app->singleton(DatabaseSpans::class);
+        // Not a singleton: it holds the span of one request and must not leak between Octane requests.
+        $this->app->bind(RequestSpan::class);
     }
 
     public function boot(): void
@@ -52,6 +62,18 @@ final class BlackboxServiceProvider extends ServiceProvider
 
         if ($this->app['config']->get('blackbox.queue.propagate', true)) {
             $this->app->make(PropagatesTrace::class)->register($this->app['events']);
+        }
+
+        $tracing = $this->app->make(Tracing::class);
+
+        if ($tracing->enabled()) {
+            if ($this->app['config']->get('blackbox.tracing.database', true)) {
+                $this->app->make(DatabaseSpans::class)->register($this->app['events']);
+            }
+
+            if ($this->app['config']->get('blackbox.tracing.queue', true)) {
+                $this->app->make(QueueSpans::class)->register($this->app['events']);
+            }
         }
     }
 }
