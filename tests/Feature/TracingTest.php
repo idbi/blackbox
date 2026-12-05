@@ -4,14 +4,18 @@ namespace Blackbox\Tests\Feature;
 
 use Blackbox\Http\Middleware\TraceRequest;
 use Blackbox\Tests\TestCase;
+use Blackbox\Tracing\Tracing;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\DB;
+use OpenTelemetry\API\Globals;
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\Context\ScopeInterface;
+use OpenTelemetry\SDK\Common\Future\CancellationInterface;
 use OpenTelemetry\SDK\Sdk;
 use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
+use OpenTelemetry\SDK\Trace\SpanProcessor\NoopSpanProcessor;
 use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
 use OpenTelemetry\SDK\Trace\TracerProvider;
 
@@ -21,11 +25,14 @@ class TracingTest extends TestCase
 
     private ScopeInterface $scope;
 
+    private \ArrayObject $flushes;
+
     protected function setUp(): void
     {
         $this->exporter = new InMemoryExporter;
+        $this->flushes = new \ArrayObject;
         $this->scope = Sdk::builder()
-            ->setTracerProvider(new TracerProvider(new SimpleSpanProcessor($this->exporter)))
+            ->setTracerProvider(new TracerProvider([new SimpleSpanProcessor($this->exporter), new CountingFlushProcessor($this->flushes)]))
             ->setPropagator(TraceContextPropagator::getInstance())
             ->setAutoShutdown(false)
             ->buildAndRegisterGlobal();
@@ -113,11 +120,43 @@ class TracingTest extends TestCase
         $this->assertSame('exception', $http->getEvents()[0]->getName());
     }
 
+    public function test_it_is_inactive_without_an_sdk(): void
+    {
+        $this->scope->detach();
+        Globals::reset();
+
+        $tracing = new Tracing($this->app['config']);
+        $this->assertTrue($tracing->enabled());
+        $this->assertFalse($tracing->active());
+        $this->assertFalse($tracing->hasRecordingSpan());
+
+        $response = $this->get('/orders/1');
+        $response->assertOk()->assertHeaderMissing('X-Trace-Id');
+        $this->assertCount(0, $this->exporter->getSpans());
+
+        $this->scope = Sdk::builder()->setAutoShutdown(false)->buildAndRegisterGlobal();
+    }
+
     public function test_ignored_paths_are_not_traced(): void
     {
         $this->get('/readyz');
 
         $this->assertCount(0, $this->exporter->getSpans());
+    }
+
+    public function test_sync_jobs_do_not_flush_inside_the_request(): void
+    {
+        $this->app['config']->set('queue.default', 'sync');
+        $this->app['router']->middleware(TraceRequest::class)
+            ->get('/dispatch-flush', function () {
+                TracedJob::dispatch();
+
+                return 'ok';
+            });
+
+        $this->get('/dispatch-flush');
+
+        $this->assertCount(0, $this->flushes);
     }
 
     public function test_job_span_joins_the_dispatching_trace(): void
@@ -146,4 +185,16 @@ class TracedJob implements ShouldQueue
     use Dispatchable, Queueable;
 
     public function handle(): void {}
+}
+
+class CountingFlushProcessor extends NoopSpanProcessor
+{
+    public function __construct(private \ArrayObject $flushes) {}
+
+    public function forceFlush(?CancellationInterface $cancellation = null): bool
+    {
+        $this->flushes[] = 1;
+
+        return true;
+    }
 }

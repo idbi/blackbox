@@ -18,11 +18,11 @@ use Throwable;
 
 /**
  * CONSUMER span per job run, linked to the dispatching trace through a `traceparent`
- * in the job payload. Flushes after each job: queue workers never reach PHP shutdown.
+ * in the job payload. Flushes after each job on a real queue: workers never reach PHP shutdown.
  */
 final class QueueSpans
 {
-    /** @var array<int, array{0: SpanInterface, 1: ScopeInterface}> keyed by spl_object_id(job) */
+    /** @var array<int, array{0: SpanInterface, 1: ScopeInterface, 2: bool}> span, scope, flush when done; keyed by spl_object_id(job) */
     private array $running = [];
 
     public function __construct(private Tracing $tracing) {}
@@ -48,6 +48,10 @@ final class QueueSpans
 
     private function start(JobProcessing $event): void
     {
+        if (! $this->tracing->active()) {
+            return;
+        }
+
         $payload = $event->job->payload();
         $carrier = array_filter([
             'traceparent' => $payload['traceparent'] ?? null,
@@ -68,7 +72,8 @@ final class QueueSpans
             ->setAttribute('blackbox.job.attempts', $event->job->attempts())
             ->startSpan();
 
-        $this->running[spl_object_id($event->job)] = [$span, $span->activate()];
+        // Sync jobs run inside a request, which flushes at its own end; only real workers flush here.
+        $this->running[spl_object_id($event->job)] = [$span, $span->activate(), $event->connectionName !== 'sync'];
     }
 
     private function end(object $job, ?Throwable $error = null): void
@@ -80,7 +85,7 @@ final class QueueSpans
             return;
         }
 
-        [$span, $scope] = $this->running[$key];
+        [$span, $scope, $flush] = $this->running[$key];
         unset($this->running[$key]);
 
         if ($error) {
@@ -90,6 +95,9 @@ final class QueueSpans
 
         $scope->detach();
         $span->end();
-        $this->tracing->flush();
+
+        if ($flush) {
+            $this->tracing->flush();
+        }
     }
 }

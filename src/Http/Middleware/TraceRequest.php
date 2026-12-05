@@ -7,6 +7,7 @@ use Blackbox\Recorder\RecordBuilder;
 use Blackbox\RequestTrace;
 use Blackbox\Sinks\Sink;
 use Blackbox\Tracing\RequestSpan;
+use Blackbox\Tracing\Tracing;
 use Closure;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
@@ -51,18 +52,18 @@ final class TraceRequest
 
         $this->tagSentry($trace);
 
-        $span = $this->container->make(RequestSpan::class);
-        $span->start($request, $trace);
+        $span = $this->container->make(Tracing::class)->active() ? $this->container->make(RequestSpan::class) : null;
+        $span?->start($request, $trace);
 
         try {
             $response = $next($request);
         } catch (Throwable $e) {
-            $span->finish($request, null, $e);
+            $span?->finish($request, null, $e);
 
             throw $e;
         }
 
-        $span->finish($request, $response);
+        $span?->finish($request, $response);
 
         if ($response instanceof Response) {
             $response->headers->set($this->config->get('blackbox.request_id.response_header', 'X-Request-Id'), $trace->requestId);

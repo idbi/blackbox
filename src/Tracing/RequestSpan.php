@@ -27,7 +27,7 @@ final class RequestSpan
 
     public function start(Request $request, RequestTrace $trace): void
     {
-        if (! $this->tracing->enabled() || $this->tracing->ignores($request->path())) {
+        if (! $this->tracing->active() || $this->tracing->ignores($request->path())) {
             return;
         }
 
