@@ -13,7 +13,7 @@ Every request gets:
 
 The user id stays on the server: it goes to the audit record and to the log context, never to a response header.
 
-Supports Laravel 8 to 13 on PHP 8.1 or newer.
+Supports Laravel 8 to 13 on PHP 8.3 or newer.
 
 ## Install
 
