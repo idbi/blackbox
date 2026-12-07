@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/idbi/blackbox/compare/v2.0.0...v2.1.0) (2026-12-07)
+
+
+### Features
+
+* add trace_id to the audit record ([5c68a1a](https://github.com/idbi/blackbox/commit/5c68a1abf9317a04a05936625951a5c68ecccdb1))
+
 ## [2.0.0](https://github.com/idbi/blackbox/compare/v1.1.0...v2.0.0) (2026-12-07)
 
 
