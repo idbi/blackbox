@@ -52,6 +52,7 @@ final class RequestSpan
         $this->scope = $this->span->activate();
 
         $context = $this->span->getContext();
+        $trace->traceId = $context->getTraceId();
         Log::withContext([
             'otel_trace_id' => $context->getTraceId(),
             'otel_span_id' => $context->getSpanId(),
