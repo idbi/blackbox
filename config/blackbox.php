@@ -183,4 +183,22 @@ return [
     'queue' => [
         'propagate' => true,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tracing (OpenTelemetry)
+    |--------------------------------------------------------------------------
+    |
+    | Needs open-telemetry/api. Blackbox only creates spans; the app registers
+    | the SDK and exporter (without one every call is a no-op). Spans carry no
+    | route parameters, query strings, bodies or query bindings.
+    |
+    */
+
+    'tracing' => [
+        'enabled' => env('BLACKBOX_TRACING', false),
+        'except' => ['livez', 'readyz', 'horizon/*', 'telescope/*', '_debugbar/*'],
+        'database' => true,
+        'queue' => true,
+    ],
 ];
