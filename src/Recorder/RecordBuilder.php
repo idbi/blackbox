@@ -35,6 +35,7 @@ final class RecordBuilder
         return [
             'ts' => (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.v\Z'),
             'request_id' => $trace->requestId,
+            ...($trace->traceId !== null ? ['trace_id' => $trace->traceId] : []),
             'session_id' => $trace->sessionId,
             'user' => $this->users->resolve($request),
             'tenant' => $this->tenant($request),

@@ -67,6 +67,16 @@ class TracingTest extends TestCase
         });
     }
 
+    public function test_audit_record_carries_the_trace_id_of_the_request_span(): void
+    {
+        $response = $this->get('/orders/123');
+
+        $records = $this->records();
+        $this->assertCount(1, $records);
+        $this->assertSame($response->headers->get('X-Trace-Id'), $records[0]['trace_id']);
+        $this->assertSame($response->headers->get('X-Request-Id'), $records[0]['request_id']);
+    }
+
     public function test_request_span_uses_the_route_template_and_hides_params(): void
     {
         $response = $this->get('/orders/123?token=secret');

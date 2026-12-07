@@ -4,6 +4,9 @@ namespace Blackbox;
 
 final class RequestTrace
 {
+    /** OpenTelemetry trace id of the request span; null while tracing is off. Not sent through the queue. */
+    public ?string $traceId = null;
+
     public function __construct(
         public readonly string $requestId,
         public readonly ?string $sessionId,

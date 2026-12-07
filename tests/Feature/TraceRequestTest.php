@@ -28,6 +28,7 @@ class TraceRequestTest extends TestCase
         $records = $this->records();
         $this->assertCount(1, $records);
         $this->assertSame($id, $records[0]['request_id']);
+        $this->assertArrayNotHasKey('trace_id', $records[0]);
         $this->assertSame('GET', $records[0]['method']);
         $this->assertSame('/echo', $records[0]['path']);
         $this->assertSame('echo', $records[0]['route']['name']);

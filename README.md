@@ -61,10 +61,10 @@ Measured with `php bench/middleware.php`:
 
 ## The audit record
 
-One JSON line per request in `storage/logs/blackbox.jsonl`. `php://stderr` works too.
+One JSON line per request in `storage/logs/blackbox.jsonl`. `php://stderr` works too. `trace_id` is the OpenTelemetry trace id, the same as the `X-Trace-Id` response header. It only appears when tracing is on, so you can search by either id.
 
 ```json
-{"ts":"2026-10-29T15:04:05.123Z","request_id":"4f0c2a9e…","session_id":"8812…",
+{"ts":"2026-10-29T15:04:05.123Z","request_id":"4f0c2a9e…","trace_id":"b0876a69…","session_id":"8812…",
  "user":{"id":7,"type":"user","guard":"api"},"tenant":null,"ip":"10.0.0.1","user_agent":"…",
  "method":"POST","path":"/api/orders","route":{"name":"orders.store","uri":"api/orders","action":"…"},
  "query":null,"headers":{"authorization":"Bea****J9c","content-type":"application/json"},
